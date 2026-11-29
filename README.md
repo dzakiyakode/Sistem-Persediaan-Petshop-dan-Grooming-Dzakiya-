@@ -1,6 +1,16 @@
-# Petshop dan Grooming Dzakiya
+# Sistem Persediaan Petshop dan Grooming Dzakiya
 
-Frontend statis HTML/CSS/JavaScript dengan backend opsional Node.js dan database Supabase PostgreSQL.
+Website untuk membantu operasional petshop dan layanan grooming, meliputi katalog produk dan layanan, transaksi, pelanggan, pemasok, retur, data hewan peliharaan, serta laporan jurnal umum. Aplikasi menggunakan Supabase untuk menyimpan dan mengelola data.
+
+## Demo Aplikasi
+
+[Buka Demo Sistem Persediaan Petshop dan Grooming Dzakiya](https://dzakiyakode.github.io/Sistem-Persediaan-Petshop-dan-Grooming-Dzakiya-/#ringkasan)
+
+## Identitas
+
+- **Nama:** (Dzakiya Fauziah Mufidaturrizqi)
+- **NIM:** (12030124120004)
+- **Mata Kuliah:** (Pengkodean Pemrograman)
 
 ## Struktur
 
