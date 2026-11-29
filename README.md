@@ -76,7 +76,13 @@ Buka `http://localhost:3000`.
 
 ## Deployment
 
-GitHub Pages dapat menjalankan frontend statis. Pastikan project Supabase mengizinkan domain GitHub Pages pada Authentication URL configuration. Untuk backend Node, gunakan provider yang mendukung server (Render/Railway/VPS), set environment variable, dan jangan gunakan secret key di browser.
+GitHub Pages hanya dapat menjalankan frontend statis, bukan backend Node.js. Workflow `.github/workflows/deploy-pages.yml` menerbitkan isi folder `frontend/` saja sehingga `app.js` browser tidak tertukar dengan `backend/app.js`.
+
+Untuk memakai workflow tersebut, unggah file workflow ke repository, lalu pada GitHub buka **Settings → Pages → Build and deployment → Source** dan pilih **GitHub Actions**. Setelah itu push perubahan (atau jalankan workflow manual dari tab **Actions**). Project Supabase harus tetap tersedia dan URL/publishable key di `frontend/app.js` harus valid. Pastikan juga aturan akses Supabase/RLS mengizinkan operasi yang memang diperlukan aplikasi. Untuk backend Node, gunakan provider yang mendukung server (Render/Railway/VPS); jangan gunakan secret key di browser.
+
+### Perbaikan cepat untuk Pages yang menerbitkan root repository
+
+Jika halaman GitHub Pages menerbitkan `index.html` dari root repository dan memuat `app.js` di sebelahnya, pastikan file root `app.js` adalah salinan **`frontend/app.js`**. Jangan gunakan **`backend/app.js`** sebagai skrip halaman; file itu memakai API Node.js `require` dan tidak dapat berjalan di browser. Unggah file root `app.js` yang disiapkan dari `frontend/app.js` untuk menggantikan file yang salah, lalu tunggu deployment selesai dan muat ulang halaman dengan `Ctrl+F5`. Alternatifnya, publikasikan folder `frontend/` sebagai sumber Pages.
 
 ## Integritas
 
