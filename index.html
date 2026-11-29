@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Nunito:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=cat-layout">
+  <link rel="stylesheet" href="styles.css?v=cat-tabs-doodles">
   <script src="app.js?v=github-pages-browser" defer></script>
 </head>
 <body>
@@ -18,6 +18,24 @@
       <path d="M3 12 5 3l8 5a10 10 0 0 1 4 0l8-5 2 9c0 9-5 16-12 16S3 21 3 12Z"/>
       <path d="M30 11c-3-5 0-9 5-5l4 3a10 10 0 0 1 7 0l3-3c4-3 8 1 6 6l-2 6c0 7-4 11-11 11s-11-4-11-11l-1-7Z"/>
       <path d="M10 15v.1m10-.1v.1m-4 3 2 1.5 2-1.5m12-2v.1m10-.1v.1m-4 3 2 1.5 2-1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="cat-portrait" viewBox="0 0 140 140">
+      <circle class="portrait-backdrop" cx="70" cy="70" r="63"/>
+      <path class="portrait-ear" d="m37 53-7-31c-1-5 3-7 7-4l26 22m40 13 7-31c1-5-3-7-7-4L77 40"/>
+      <path class="portrait-ear-inner" d="m38 42-3-15 17 13m50 2 3-15-17 13"/>
+      <path class="portrait-head" d="M34 59c0-26 15-42 36-42s36 16 36 42v17c0 25-16 42-36 42S34 101 34 76V59Z"/>
+      <path class="portrait-stripes" d="M61 21c-6 7-8 14-8 22m27-22c6 7 8 14 8 22M39 57c7 0 12-3 16-8m46 8c-7 0-12-3-16-8"/>
+      <path class="portrait-blaze" d="M66 31c-5 12-7 21-7 31 0 8 4 13 11 13s11-5 11-13c0-10-2-20-7-31-2-4-6-4-8 0Z"/>
+      <path class="portrait-patches" d="M36 55c3-10 10-17 19-20 1 10-3 19-13 25l-7 2Zm68 0c-3-10-10-17-19-20-1 10 3 19 13 25l7 2Z"/>
+      <path class="portrait-points" d="M37 67c7-8 15-12 25-12-2 10-8 16-20 18m61-6c-7-8-15-12-25-12 2 10 8 16 20 18"/>
+      <path class="portrait-mask" d="M39 75c8-8 18-11 31-9 13-2 23 1 31 9-1 17-13 27-31 27S40 92 39 75Z"/>
+      <path class="portrait-muzzle" d="M51 83c5-7 12-8 19-2 7-6 14-5 19 2-2 10-8 15-19 15s-17-5-19-15Z"/>
+      <path class="portrait-eye" d="M48 68c5-6 11-6 16 0m12 0c5-6 11-6 16 0"/>
+      <path class="portrait-nose" d="m66 81 4-3 4 3-4 4-4-4Z"/>
+      <path class="portrait-mouth" d="M70 85v5m0 0c-4 4-8 4-12 1m12-1c4 4 8 4 12 1"/>
+      <path class="portrait-whiskers" d="m48 84-17-3m18 9-18 2m79-8-17 3m16 3 18 2"/>
+      <path class="portrait-collar" d="M48 107c7 7 14 10 22 10s15-3 22-10"/>
+      <path class="portrait-tag" d="m67 116 3-4 4 4v6h-7v-6Z"/>
     </symbol>
   </svg>
   <div class="app-shell">
@@ -77,6 +95,27 @@
               <h1 id="welcome-title">Semua urusan si manis,<br><em>dalam satu tempat.</em></h1>
               <p class="welcome-subtitle">Pantau persediaan dan layanan hari ini.</p>
             </div>
+            <div class="welcome-cat-art" aria-hidden="true">
+              <svg viewBox="0 0 280 220">
+                <circle class="cat-art-halo" cx="142" cy="111" r="95"/>
+                <path class="cat-art-sparkle" d="m43 70 4 11 11 4-11 4-4 11-4-11-11-4 11-4 4-11Zm185 39 3 8 8 3-8 3-3 8-3-8-8-3 8-3 3-8Z"/>
+                <ellipse class="cat-art-shadow" cx="145" cy="194" rx="72" ry="9"/>
+                <path class="cat-art-body" d="M75 186c2-37 27-60 66-60s64 23 66 60v8H75v-8Z"/>
+                <path class="cat-art-ear" d="m79 87-11-48c-2-8 4-12 11-7l41 29m81 26 11-48c2-8-4-12-11-7l-41 29"/>
+                <path class="cat-art-head" d="M79 91c0-38 27-63 63-63s63 25 63 63v20c0 34-28 57-63 57s-63-23-63-57V91Z"/>
+                <path class="cat-art-ear-inner" d="m82 73-7-27 30 21m77 6 7-27-30 21"/>
+                <path class="cat-art-blaze" d="M136 47c-8 17-11 34-11 52 0 13 7 22 17 22s17-9 17-22c0-18-4-35-12-52-3-5-8-5-11 0Z"/>
+                <path class="cat-art-eye" d="M99 100c7-8 17-8 24 0m35 0c7-8 17-8 24 0"/>
+                <path class="cat-art-face-line" d="m132 119 8 6 8-6m-8 6c-2 8-8 12-15 12m15-12c2 8 8 12 15 12"/>
+                <circle class="cat-art-cheek" cx="103" cy="121" r="7"/>
+                <circle class="cat-art-cheek" cx="181" cy="121" r="7"/>
+                <path class="cat-art-whisker" d="m94 127-30-4m31 11-27 7m126-14 30-4m-31 11 27 7"/>
+                <path class="cat-art-collar" d="M102 164c12 9 25 13 40 13s28-4 40-13"/>
+                <path class="cat-art-bell" d="m137 176 5-6 6 6-1 8h-9l-1-8Z"/>
+                <path class="cat-art-paw" d="M227 53c0-5 4-8 8-5l4 4 4-4c4-3 8 0 8 5 0 6-7 12-12 15-5-3-12-9-12-15Z"/>
+                <path class="cat-art-paw" d="M37 145c0-4 3-7 7-4l4 3 4-3c4-3 7 0 7 4 0 5-6 10-11 13-5-3-11-8-11-13Z"/>
+              </svg>
+            </div>
             <div class="date-stamp"><span class="date-icon" aria-hidden="true">◷</span><span id="today-date">Hari ini</span></div>
             <svg class="pet-accent pet-accent-header" aria-hidden="true" viewBox="0 0 56 32"><use href="#pet-faces"/></svg>
           </div>
@@ -129,6 +168,7 @@
           <div class="page-heading">
             <div><p class="eyebrow"><span class="eyebrow-line"></span> PRODUK & LAYANAN</p><h1 id="catalog-title">Katalog <em>Dzakiya.</em></h1><p class="welcome-subtitle">Kelola produk, stok, dan layanan grooming.</p></div>
             <svg class="pet-accent pet-accent-header" aria-hidden="true" viewBox="0 0 56 32"><use href="#pet-faces"/></svg>
+            <div class="tab-cat-sticker coat-orange" aria-hidden="true"><svg class="tab-cat" viewBox="0 0 140 140"><use href="#cat-portrait"/></svg><svg class="cat-doodle" viewBox="0 0 150 140"><path class="doodle-star" d="m20 37 3 8 8 3-8 3-3 8-3-8-8-3 8-3 3-8Zm115 46 2 6 6 2-6 2-2 6-2-6-6-2 6-2 2-6Z"/><path class="doodle-heart" d="M118 24c-7-8-18 2 0 15 18-13 7-23 0-15Z"/><path class="doodle-paw" d="M19 97c-5 0-8-4-5-8 2-3 6-2 8 1 2-3 6-4 8-1 3 4 0 8-5 8l-3 5-3-5Z"/></svg></div>
             <button class="button button-primary" id="add-item-button" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Tambah item</button>
           </div>
           <div class="catalog-toolbar">
@@ -152,6 +192,7 @@
           <div class="page-heading">
             <div><p class="eyebrow"><span class="eyebrow-line"></span> RIWAYAT USAHA</p><h1 id="transactions-title">Catatan <em>transaksi.</em></h1><p class="welcome-subtitle">Penjualan produk dan layanan grooming.</p></div>
             <svg class="pet-accent pet-accent-header" aria-hidden="true" viewBox="0 0 56 32"><use href="#pet-faces"/></svg>
+            <div class="tab-cat-sticker coat-tuxedo" aria-hidden="true"><svg class="tab-cat" viewBox="0 0 140 140"><use href="#cat-portrait"/></svg><svg class="cat-doodle" viewBox="0 0 150 140"><path class="doodle-star" d="m20 37 3 8 8 3-8 3-3 8-3-8-8-3 8-3 3-8Zm115 46 2 6 6 2-6 2-2 6-2-6-6-2 6-2 2-6Z"/><path class="doodle-fish" d="m11 112 13-7-2 6 7 3-7 3 2 6-13-7Zm13 0h8m-4-4 4 4-4 4"/></svg></div>
             <div class="heading-actions"><button class="button button-quiet" data-open-purchase type="button">Pembelian baru</button><button class="button button-primary" data-open-transaction type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Transaksi baru</button></div>
           </div>
           <div class="catalog-toolbar transaction-toolbar">
@@ -175,6 +216,7 @@
           <div class="page-heading">
             <div><p class="eyebrow"><span class="eyebrow-line"></span> KENALI PELANGGAN</p><h1 id="customers-title">Daftar <em>pelanggan.</em></h1><p class="welcome-subtitle">Pelanggan tersimpan dari transaksi dan data awal.</p></div>
             <svg class="pet-accent pet-accent-header" aria-hidden="true" viewBox="0 0 56 32"><use href="#pet-faces"/></svg>
+            <div class="tab-cat-sticker coat-calico" aria-hidden="true"><svg class="tab-cat" viewBox="0 0 140 140"><use href="#cat-portrait"/></svg><svg class="cat-doodle" viewBox="0 0 150 140"><path class="doodle-star" d="m20 37 3 8 8 3-8 3-3 8-3-8-8-3 8-3 3-8Zm115 46 2 6 6 2-6 2-2 6-2-6-6-2 6-2 2-6Z"/><path class="doodle-heart" d="M118 24c-7-8-18 2 0 15 18-13 7-23 0-15Z"/><path class="doodle-paw" d="M19 97c-5 0-8-4-5-8 2-3 6-2 8 1 2-3 6-4 8-1 3 4 0 8-5 8l-3 5-3-5Z"/></svg></div>
             <div class="heading-actions"><span class="result-count" id="customer-count">0 pelanggan</span><button class="button button-primary" type="button" data-customer>Tambah pelanggan</button></div>
           </div>
           <section class="content-section catalog-table-section customer-table-section">
@@ -186,15 +228,15 @@
           </section>
         </section>
 
-        <section class="view-panel" id="view-pemasok" hidden><div class="page-heading"><div><p class="eyebrow"><span class="eyebrow-line"></span> NETWORK SUPPLY</p><h1>Pemasok <em>supplier.</em></h1><p class="welcome-subtitle">Kelola supplier dan riwayat pembelian.</p></div><button class="button button-primary" type="button" data-supplier>Tambah pemasok</button></div><section class="content-section data-section"><div class="table-wrap"><table><thead><tr><th>KODE</th><th>NAMA SUPPLIER</th><th>KONTAK</th><th>TELEPON</th><th>STATUS</th><th>AKSI</th></tr></thead><tbody id="suppliers-table"><tr><td class="loading-cell" colspan="5">Memuat pemasok...</td></tr></tbody></table></div></section></section>
+        <section class="view-panel" id="view-pemasok" hidden><div class="page-heading"><div><p class="eyebrow"><span class="eyebrow-line"></span> NETWORK SUPPLY</p><h1>Pemasok <em>supplier.</em></h1><p class="welcome-subtitle">Kelola supplier dan riwayat pembelian.</p></div><div class="tab-cat-sticker coat-gray" aria-hidden="true"><svg class="tab-cat" viewBox="0 0 140 140"><use href="#cat-portrait"/></svg><svg class="cat-doodle" viewBox="0 0 150 140"><path class="doodle-star" d="m20 37 3 8 8 3-8 3-3 8-3-8-8-3 8-3 3-8Zm115 46 2 6 6 2-6 2-2 6-2-6-6-2 6-2 2-6Z"/><path class="doodle-fish" d="m11 112 13-7-2 6 7 3-7 3 2 6-13-7Zm13 0h8m-4-4 4 4-4 4"/></svg></div><button class="button button-primary" type="button" data-supplier>Tambah pemasok</button></div><section class="content-section data-section"><div class="table-wrap"><table><thead><tr><th>KODE</th><th>NAMA SUPPLIER</th><th>KONTAK</th><th>TELEPON</th><th>STATUS</th><th>AKSI</th></tr></thead><tbody id="suppliers-table"><tr><td class="loading-cell" colspan="5">Memuat pemasok...</td></tr></tbody></table></div></section></section>
 
         
 
         
 
-        <section class="view-panel" id="view-retur" hidden><div class="page-heading"><div><p class="eyebrow"><span class="eyebrow-line"></span> RETURN CONTROL</p><h1>Retur <em>transaksi.</em></h1><p class="welcome-subtitle">Retur penjualan dan retur pembelian dengan validasi kuantitas.</p></div><div class="heading-actions"><button class="button button-quiet" type="button" data-sales-return>Retur penjualan</button><button class="button button-primary" type="button" data-purchase-return>Retur pembelian</button></div></div><section class="content-section data-section"><div class="retur-grid"><article><h2>Retur penjualan</h2><div id="sales-returns-list" class="module-list">Belum ada data retur penjualan.</div></article><article><h2>Retur pembelian</h2><div id="purchase-returns-list" class="module-list">Belum ada data retur pembelian.</div></article></div></section></section>
+        <section class="view-panel" id="view-retur" hidden><div class="page-heading"><div><p class="eyebrow"><span class="eyebrow-line"></span> RETURN CONTROL</p><h1>Retur <em>transaksi.</em></h1><p class="welcome-subtitle">Retur penjualan dan retur pembelian dengan validasi kuantitas.</p></div><div class="tab-cat-sticker coat-cream" aria-hidden="true"><svg class="tab-cat" viewBox="0 0 140 140"><use href="#cat-portrait"/></svg><svg class="cat-doodle" viewBox="0 0 150 140"><path class="doodle-star" d="m20 37 3 8 8 3-8 3-3 8-3-8-8-3 8-3 3-8Zm115 46 2 6 6 2-6 2-2 6-2-6-6-2 6-2 2-6Z"/><path class="doodle-heart" d="M118 24c-7-8-18 2 0 15 18-13 7-23 0-15Z"/><path class="doodle-paw" d="M19 97c-5 0-8-4-5-8 2-3 6-2 8 1 2-3 6-4 8-1 3 4 0 8-5 8l-3 5-3-5Z"/></svg></div><div class="heading-actions"><button class="button button-quiet" type="button" data-sales-return>Retur penjualan</button><button class="button button-primary" type="button" data-purchase-return>Retur pembelian</button></div></div><section class="content-section data-section"><div class="retur-grid"><article><h2>Retur penjualan</h2><div id="sales-returns-list" class="module-list">Belum ada data retur penjualan.</div></article><article><h2>Retur pembelian</h2><div id="purchase-returns-list" class="module-list">Belum ada data retur pembelian.</div></article></div></section></section>
 
-        <section class="view-panel" id="view-hewan" hidden><div class="page-heading"><div><p class="eyebrow"><span class="eyebrow-line"></span> PET PROFILE</p><h1>Hewan <em>peliharaan.</em></h1><p class="welcome-subtitle">Profil, kondisi, alergi, dan riwayat grooming hewan.</p></div><button class="button button-primary" type="button" data-pet>Tambah hewan</button></div><section class="content-section data-section"><div class="table-wrap"><table><thead><tr><th>NAMA HEWAN</th><th>PEMILIK</th><th>JENIS</th><th>RAS</th><th>BERAT</th></tr></thead><tbody id="pets-table"><tr><td class="loading-cell" colspan="5">Memuat data hewan...</td></tr></tbody></table></div></section></section>
+        <section class="view-panel" id="view-hewan" hidden><div class="page-heading"><div><p class="eyebrow"><span class="eyebrow-line"></span> PET PROFILE</p><h1>Hewan <em>peliharaan.</em></h1><p class="welcome-subtitle">Profil, kondisi, alergi, dan riwayat grooming hewan.</p></div><div class="tab-cat-sticker coat-black" aria-hidden="true"><svg class="tab-cat" viewBox="0 0 140 140"><use href="#cat-portrait"/></svg><svg class="cat-doodle" viewBox="0 0 150 140"><path class="doodle-star" d="m20 37 3 8 8 3-8 3-3 8-3-8-8-3 8-3 3-8Zm115 46 2 6 6 2-6 2-2 6-2-6-6-2 6-2 2-6Z"/><path class="doodle-fish" d="m11 112 13-7-2 6 7 3-7 3 2 6-13-7Zm13 0h8m-4-4 4 4-4 4"/></svg></div><button class="button button-primary" type="button" data-pet>Tambah hewan</button></div><section class="content-section data-section"><div class="table-wrap"><table><thead><tr><th>NAMA HEWAN</th><th>PEMILIK</th><th>JENIS</th><th>RAS</th><th>BERAT</th></tr></thead><tbody id="pets-table"><tr><td class="loading-cell" colspan="5">Memuat data hewan...</td></tr></tbody></table></div></section></section>
 
         
 
@@ -203,6 +245,7 @@
         <section class="view-panel" id="view-laporan" hidden>
           <div class="page-heading">
             <div><p class="eyebrow"><span class="eyebrow-line"></span> AKUNTANSI DZAKIYA</p><h1>Jurnal <em>Umum.</em></h1><p class="welcome-subtitle">Seluruh transaksi tercatat dengan pasangan debit dan kredit.</p></div>
+            <div class="tab-cat-sticker coat-siamese" aria-hidden="true"><svg class="tab-cat" viewBox="0 0 140 140"><use href="#cat-portrait"/></svg><svg class="cat-doodle" viewBox="0 0 150 140"><path class="doodle-star" d="m20 37 3 8 8 3-8 3-3 8-3-8-8-3 8-3 3-8Zm115 46 2 6 6 2-6 2-2 6-2-6-6-2 6-2 2-6Z"/><path class="doodle-heart" d="M118 24c-7-8-18 2 0 15 18-13 7-23 0-15Z"/><path class="doodle-paw" d="M19 97c-5 0-8-4-5-8 2-3 6-2 8 1 2-3 6-4 8-1 3 4 0 8-5 8l-3 5-3-5Z"/></svg></div>
           </div>
           <div class="report-grid">
             <article class="report-card" data-report="sales"><span>PENJUALAN</span><strong id="report-sales">Rp0</strong><small>Total transaksi aktual</small></article>
