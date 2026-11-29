@@ -17,41 +17,24 @@ Website untuk membantu operasional petshop dan layanan grooming, meliputi katalo
 
 - `frontend/` — antarmuka petshop dan grooming.
 - `backend/app.js` — server statis/API Node.js tanpa package eksternal.
-- `backend/schema.sql` — skema awal untuk database baru.
-- `supabase/migrations/2026112801_full_upgrade.sql` — upgrade lengkap: supplier, pembelian, stok, pet, booking, grooming, pengeluaran, jurnal, laporan, dan RLS.
-- `docs/` — dokumentasi dan ERD.
+- `supabase/DZAKIYA_DATABASE_SCHEMA.sql` — skema lengkap yang dapat dijalankan pada project Supabase baru atau project lama tanpa menghapus data.
+- `docs/skema-database.md` — diagram relasi, kelompok tabel, aturan integritas, dan catatan akses.
 
 ## Instalasi Supabase yang Direkomendasikan
 
-Gunakan satu file siap jalankan:
+Gunakan skrip skema baru sebagai satu-satunya langkah instalasi:
 
 1. Buka Supabase Dashboard → SQL Editor.
 2. Buat query baru.
-3. Salin semua isi `supabase/DZAKIYA_SUPABASE_READY.sql`.
+3. Salin seluruh isi `supabase/DZAKIYA_DATABASE_SCHEMA.sql`.
 4. Tekan **Run**.
-5. Jalankan sekali lagi untuk memastikan seluruh seed bersifat repeatable jika diperlukan.
+5. Pastikan tabel inti, modul retur, dan jurnal sudah muncul di Table Editor.
 
-File ini membuat tabel baru, melengkapi kolom tabel lama, menambahkan fungsi RPC, menonaktifkan RLS untuk akses langsung tanpa login, memberi akses `anon`, dan memasukkan data contoh sederhana.
+Skrip bersifat aditif dan tidak menghapus data lama. Pada project baru, skrip menyiapkan contoh katalog, pemasok, pelanggan, dan hewan, serta bagan akun. Transaksi dan jurnal dimulai kosong. Untuk rincian tabel, hubungan, serta langkah verifikasi, lihat [`docs/skema-database.md`](docs/skema-database.md).
 
-### Perbaikan transaksi dan nama pelanggan
+**Pembaruan fitur Edit/Hapus:** jalankan ulang seluruh skrip yang sama setelah mengunggah pembaruan aplikasi. Fungsi edit dan pembatalan transaksi, pembelian, serta retur menggunakan RPC tambahan agar perubahan stok dan jurnal tetap tercatat. Jalankan skrip pada project Supabase yang digunakan sebelum memakai fitur tersebut.
 
-Jika project sudah memakai `DZAKIYA_SUPABASE_READY_V2.sql`, jalankan `supabase/DZAKIYA_FIX_CREATE_SALE.sql` di SQL Editor setelah versi frontend terbaru dipasang. Patch ini menyimpan snapshot nama dan telepon pada setiap transaksi baru agar nama pada riwayat tidak ikut berubah ketika data pelanggan diperbarui.
-
-Laporan **Jurnal Umum** merinci setiap akun pada sisi debit atau kredit, menampilkan nomor referensi dan total yang harus seimbang. Gunakan filter tanggal/pencarian untuk menyaring entri, atau **Ekspor CSV** untuk mengunduh jurnal sesuai filter yang sedang aktif.
-
-Setelah skema V2 dan patch operasi yang sudah digunakan project diterapkan, jalankan `supabase/DZAKIYA_FIX_CREATE_SALE.sql`, lalu `supabase/DZAKIYA_FIX_JOURNAL_SAK.sql` di SQL Editor. Patch jurnal mencatat pengeluaran lama dan baru, memisahkan pembayaran pembelian ke kas/bank dan utang, serta menyeimbangkan penerimaan penjualan setelah kembalian. Jumlah pembayaran pembelian parsial dari data lama tidak tersimpan dan tidak dapat dipulihkan; pembelian parsial lama diperlakukan sebagai utang yang belum dibayar. Skrip jurnal dapat dijalankan ulang tanpa membuat jurnal pengeluaran duplikat.
-
-## Instalasi Supabase (detail lama)
-
-1. Buat project Supabase.
-2. Jalankan `backend/schema.sql` terlebih dahulu pada SQL Editor untuk project baru.
-3. Jalankan `supabase/migrations/2026112801_full_upgrade.sql` untuk upgrade modular.
-4. Jalankan `supabase/migrations/2026112802_no_login_public_access.sql` agar semua modul dapat dipakai tanpa login.
-5. Jalankan `2026112803_simple_seed_all_modules.sql` untuk data contoh seluruh tab baru.
-6. Jalankan `2026112804_crud_rpc_all_new_modules.sql` untuk fungsi tambah supplier, hewan, booking, retur penjualan, dan retur pembelian.
-7. Pastikan URL project dan publishable key tersimpan pada frontend.
-
-Website ini sengaja dikonfigurasi tanpa sistem login. Data bisnis dapat diakses oleh siapa pun yang memiliki URL/publishable key project. Gunakan hosting private atau deployment pribadi jika data bersifat rahasia.
+**Peringatan:** aplikasi demo tidak memakai login. Supabase memberi role `anon` akses baca/tulis agar website statis tetap dapat berfungsi. Siapa pun yang mengetahui alamat website dapat mengubah data. Jangan gunakan konfigurasi ini untuk data pelanggan atau data usaha nyata; gunakan autentikasi dan RLS sebelum produksi.
 
 ## Environment Variables
 
@@ -87,13 +70,13 @@ Buka `http://localhost:3000`.
 
 ## Deployment
 
-GitHub Pages hanya dapat menjalankan frontend statis, bukan backend Node.js. Repository yang diterbitkan dari root harus berisi `index.html`, `app.js` browser, dan `styles.css` pada tingkat root. Workflow `.github/workflows/deploy-pages.yml` menyalin hanya tiga file tersebut ke artifact Pages agar `backend/app.js` tidak tertukar dengan skrip browser.
+GitHub Pages hanya dapat menjalankan frontend statis, bukan backend Node.js. Workflow `.github/workflows/deploy-pages.yml` mengambil `frontend/index.html`, `frontend/app.js`, dan `frontend/styles.css` untuk artifact Pages agar sumber frontend yang diedit benar-benar terbit dan `backend/app.js` tidak tertukar dengan skrip browser.
 
 Untuk memakai workflow tersebut, unggah file workflow ke repository pada path `.github/workflows/deploy-pages.yml`, lalu pada GitHub buka **Settings → Pages → Build and deployment → Source** dan pilih **GitHub Actions**. Jalankan workflow **Deploy Petshop Frontend to GitHub Pages** dari tab **Actions** (atau push perubahan ke tiga file root yang dipantau). Pastikan job berakhir **success** sebelum membuka situs. Project Supabase harus tetap tersedia dan URL/publishable key di `app.js` harus valid. Pastikan juga aturan akses Supabase/RLS mengizinkan operasi yang memang diperlukan aplikasi. Untuk backend Node, gunakan provider yang mendukung server (Render/Railway/VPS); jangan gunakan secret key di browser.
 
-### Perbaikan untuk Pages yang menerbitkan root repository
+### Deployment Pages
 
-Jangan gunakan **`backend/app.js`** sebagai skrip halaman; file itu memakai API Node.js `require` dan tidak dapat berjalan di browser. `app.js` root harus berisi kode frontend browser. Setelah workflow Pages berjalan sukses, muat ulang halaman dengan `Ctrl+F5` dan periksa bahwa `https://<domain>/app.js` diawali kode aplikasi browser, bukan `const http = require(...)`.
+Jangan gunakan **`backend/app.js`** sebagai skrip halaman; file itu memakai API Node.js `require` dan tidak dapat berjalan di browser. Setelah workflow Pages berjalan sukses, muat ulang halaman dengan `Ctrl+F5` dan periksa bahwa asset `app.js` yang dimuat adalah kode frontend browser.
 
 ## Integritas
 

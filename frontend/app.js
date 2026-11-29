@@ -83,7 +83,7 @@ async function api(path, options = {}) {
   if (routePath === '/api/summary') {
     const [items, transactions] = await Promise.all([
       supabaseRequest('items?select=id,type,stock,low_stock_threshold'),
-      supabaseRequest('transactions?select=id,kind,total,created_at&order=created_at.desc&limit=1000')
+      supabaseRequest('transactions?select=id,kind,total,created_at&status=eq.posted&order=created_at.desc&limit=1000')
     ]);
     const now = new Date();
     const monthTransactions = transactions.filter((transaction) => {
@@ -105,7 +105,7 @@ async function api(path, options = {}) {
   }
 
   if (routePath === '/api/transactions' && method === 'GET') {
-    return supabaseRequest('transactions?select=*,customer:customers(id,name,phone),transaction_details(id,quantity,unit_price,line_total,item:items(id,name,type))&order=created_at.desc&limit=100');
+    return supabaseRequest('transactions?select=*,customer:customers(id,name,phone),transaction_details(id,quantity,unit_price,line_total,item:items(id,name,type))&status=eq.posted&order=created_at.desc&limit=100');
   }
 
   if (routePath === '/api/transactions' && method === 'POST') {
@@ -145,7 +145,7 @@ function setConnection(configured, message = '') {
   const error = byId('page-error');
   if (!configured) {
     error.hidden = false;
-    error.innerHTML = `<strong>Belum dapat terhubung ke Supabase.</strong> ${escapeHtml(message || 'Pastikan backend aktif dan jalankan backend/schema.sql di Supabase SQL Editor.')}`;
+    error.innerHTML = `<strong>Belum dapat terhubung ke Supabase.</strong> ${escapeHtml(message || 'Periksa koneksi internet, URL dan publishable key Supabase, lalu jalankan supabase/DZAKIYA_DATABASE_SCHEMA.sql di SQL Editor.')}`;
   } else {
     error.hidden = true;
   }
@@ -263,13 +263,19 @@ function transactionDetail(transaction) {
   ).join('<span class="detail-separator">, </span>');
 }
 
+function recordActions(editAttribute, deleteAttribute, id, label) {
+  const safeId = escapeHtml(id);
+  const safeLabel = escapeHtml(label);
+  return `<div class="table-actions"><button class="action-button action-edit" type="button" ${editAttribute}="${safeId}" aria-label="Edit ${safeLabel}" title="Edit"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 5 5 5M4 20l4.5-1 10.8-10.8a2.1 2.1 0 0 0-3-3L5.5 16 4 20Z"/></svg><span>Edit</span></button><button class="action-button action-delete" type="button" ${deleteAttribute}="${safeId}" aria-label="Hapus ${safeLabel}" title="Hapus"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16m-10 4v6m4-6v6M6.5 7l1 13h9l1-13M9 7V4h6v3"/></svg><span>Hapus</span></button></div>`;
+}
+
 function renderTransactions() {
   const body = byId('transactions-table');
   byId('transaction-contact-heading').textContent = state.transactionFilter === 'purchase' ? 'PEMASOK' : 'PELANGGAN';
   if (state.transactionFilter === 'purchase') {
     byId('transaction-count').textContent = `${state.purchases.length} pembelian`;
     if (!state.purchases.length) {
-      body.innerHTML = '<tr><td class="loading-cell" colspan="5">Belum ada pembelian.</td></tr>';
+      body.innerHTML = '<tr><td class="loading-cell" colspan="6">Belum ada pembelian.</td></tr>';
       return;
     }
     body.innerHTML = state.purchases.map((purchase) => `<tr>
@@ -278,6 +284,7 @@ function renderTransactions() {
       <td class="detail-cell"><strong>Pembelian Produk</strong>${(purchase.purchase_items || []).map((line) => `<span class="purchase-detail">${escapeHtml(line.item?.name || 'Produk')} × ${line.quantity}</span>`).join('')}</td>
       <td><span class="type-label type-product">Pembelian Produk</span></td>
       <td class="price-cell">${rupiah(purchase.total)}</td>
+      <td>${recordActions('data-edit-purchase', 'data-delete-purchase', purchase.id, purchase.purchase_number)}</td>
     </tr>`).join('');
     return;
   }
@@ -287,7 +294,7 @@ function renderTransactions() {
   );
   byId('transaction-count').textContent = `${transactions.length} transaksi`;
   if (!transactions.length) {
-    body.innerHTML = '<tr><td class="loading-cell" colspan="5">Belum ada transaksi.</td></tr>';
+    body.innerHTML = '<tr><td class="loading-cell" colspan="6">Belum ada transaksi.</td></tr>';
     return;
   }
   body.innerHTML = transactions.map((transaction) => `<tr>
@@ -296,6 +303,7 @@ function renderTransactions() {
     <td class="detail-cell">${transactionDetail(transaction)}</td>
     <td>${transactionKind(transaction.kind)}</td>
     <td class="price-cell">${rupiah(transaction.total)}</td>
+    <td>${recordActions('data-edit-transaction', 'data-delete-transaction', transaction.id, transaction.invoice_number || 'transaksi')}</td>
   </tr>`).join('');
 }
 
@@ -316,9 +324,19 @@ function renderRecentTransactions() {
 function journalReferenceType(type) {
   return ({
     sale: 'Penjualan',
+    sale_correction: 'Koreksi Penjualan',
+    sale_cancellation: 'Pembatalan Penjualan',
+    sale_cogs_correction: 'Koreksi HPP Penjualan',
+    sale_cogs_cancellation: 'Pembatalan HPP Penjualan',
     purchase: 'Pembelian Produk',
+    purchase_correction: 'Koreksi Pembelian',
+    purchase_cancellation: 'Pembatalan Pembelian',
     sales_return: 'Retur Penjualan',
+    sales_return_correction: 'Koreksi Retur Penjualan',
+    sales_return_cancellation: 'Pembatalan Retur Penjualan',
     purchase_return: 'Retur Pembelian',
+    purchase_return_correction: 'Koreksi Retur Pembelian',
+    purchase_return_cancellation: 'Pembatalan Retur Pembelian',
     sale_cogs: 'HPP Penjualan',
     sales_return_stock: 'Persediaan Retur Penjualan',
     expense: 'Pengeluaran'
@@ -326,7 +344,11 @@ function journalReferenceType(type) {
 }
 
 function journalReferenceLabel(entry) {
-  if (entry.reference_type === 'sale' && entry.reference_kind === 'grooming') return 'Penjualan Grooming';
+  if (entry.reference_kind === 'grooming') {
+    if (entry.reference_type === 'sale') return 'Penjualan Grooming';
+    if (entry.reference_type === 'sale_correction') return 'Koreksi Penjualan Grooming';
+    if (entry.reference_type === 'sale_cancellation') return 'Pembatalan Penjualan Grooming';
+  }
   return journalReferenceType(entry.reference_type);
 }
 
@@ -434,12 +456,12 @@ async function loadModuleData(view) {
       const rows = await supabaseRequest('stock_movements?select=*,item:items(name)&order=created_at.desc&limit=150');
       byId('movements-table').innerHTML = rows.length ? rows.map((row) => `<tr><td>${formatDate(row.created_at)}</td><td>${escapeHtml(row.item?.name || '-')}</td><td>${escapeHtml(row.movement_type)}</td><td>${row.quantity_in || 0}</td><td>${row.quantity_out || 0}</td><td><strong>${row.balance_after}</strong></td></tr>`).join('') : '<tr><td colspan="6" class="loading-cell">Belum ada pergerakan stok.</td></tr>';
     } else if (view === 'retur') {
-      const [sales, purchases] = await Promise.all([supabaseRequest('sales_returns?select=*&order=return_date.desc&limit=50'),supabaseRequest('purchase_returns?select=*&order=return_date.desc&limit=50')]);
-      byId('sales-returns-list').innerHTML = sales.length ? sales.map((row) => `<article><strong>${escapeHtml(row.return_number)}</strong><span>${formatDate(row.return_date)} · ${rupiah(row.refund_amount)}</span></article>`).join('') : 'Belum ada data retur penjualan.';
-      byId('purchase-returns-list').innerHTML = purchases.length ? purchases.map((row) => `<article><strong>${escapeHtml(row.return_number)}</strong><span>${formatDate(row.return_date)} · ${rupiah(row.amount)}</span></article>`).join('') : 'Belum ada data retur pembelian.';
+      const [sales, purchases] = await Promise.all([supabaseRequest('sales_returns?select=*&status=eq.posted&order=return_date.desc&limit=50'),supabaseRequest('purchase_returns?select=*&status=eq.posted&order=return_date.desc&limit=50')]);
+      byId('sales-returns-list').innerHTML = sales.length ? sales.map((row) => `<article><div><strong>${escapeHtml(row.return_number)}</strong><span>${formatDate(row.return_date)} · ${rupiah(row.refund_amount)}</span></div><div class="table-actions"><button class="action-button action-edit" type="button" data-edit-return="sale" data-id="${row.id}" aria-label="Edit ${escapeHtml(row.return_number)}"><span>Edit</span></button><button class="action-button action-delete" type="button" data-delete-return="sale" data-id="${row.id}" aria-label="Hapus ${escapeHtml(row.return_number)}"><span>Hapus</span></button></div></article>`).join('') : 'Belum ada data retur penjualan.';
+      byId('purchase-returns-list').innerHTML = purchases.length ? purchases.map((row) => `<article><div><strong>${escapeHtml(row.return_number)}</strong><span>${formatDate(row.return_date)} · ${rupiah(row.amount)}</span></div><div class="table-actions"><button class="action-button action-edit" type="button" data-edit-return="purchase" data-id="${row.id}" aria-label="Edit ${escapeHtml(row.return_number)}"><span>Edit</span></button><button class="action-button action-delete" type="button" data-delete-return="purchase" data-id="${row.id}" aria-label="Hapus ${escapeHtml(row.return_number)}"><span>Hapus</span></button></div></article>`).join('') : 'Belum ada data retur pembelian.';
     } else if (view === 'hewan') {
       const rows = await supabaseRequest('pets?select=*,customer:customers(name)&order=name.asc');
-      byId('pets-table').innerHTML = rows.length ? rows.map((row) => `<tr><td><strong>${escapeHtml(row.name)}</strong></td><td>${escapeHtml(row.customer?.name || '-')}</td><td>${escapeHtml(row.species || '-')}</td><td>${escapeHtml(row.breed || '-')}</td><td>${row.weight_kg ? `${row.weight_kg} kg` : '-'}</td></tr>`).join('') : '<tr><td colspan="5" class="loading-cell">Belum ada profil hewan.</td></tr>';
+      byId('pets-table').innerHTML = rows.length ? rows.map((row) => `<tr><td><strong>${escapeHtml(row.name)}</strong></td><td>${escapeHtml(row.customer?.name || '-')}</td><td>${escapeHtml(row.species || '-')}</td><td>${escapeHtml(row.breed || '-')}</td><td>${row.weight_kg ? `${row.weight_kg} kg` : '-'}</td><td>${recordActions('data-edit-pet', 'data-delete-pet', row.id, row.name)}</td></tr>`).join('') : '<tr><td colspan="6" class="loading-cell">Belum ada profil hewan.</td></tr>';
     } else if (view === 'booking') {
       const rows = await supabaseRequest('bookings?select=*,customer:customers(name),item:items(name)&order=booking_at.desc&limit=100');
       byId('bookings-table').innerHTML = rows.length ? rows.map((row) => `<tr><td>${escapeHtml(row.booking_number)}</td><td>${escapeHtml(row.customer?.name || '-')}</td><td>${escapeHtml(row.item?.name || '-')}</td><td>${formatDate(row.booking_at)}</td><td><span class="status-pill pill-low">${escapeHtml(row.status)}</span></td></tr>`).join('') : '<tr><td colspan="5" class="loading-cell">Belum ada booking.</td></tr>';
@@ -495,7 +517,7 @@ async function loadData() {
     api('/api/transactions'),
     api('/api/summary'),
     api('/api/customers'),
-    supabaseRequest('purchases?select=*,supplier:suppliers(name),purchase_items(quantity,item:items(name))&order=purchase_date.desc&limit=100')
+    supabaseRequest('purchases?select=*,supplier:suppliers(name),purchase_items(id,item_id,quantity,unit_cost,item:items(id,name))&status=eq.posted&order=purchase_date.desc&limit=100')
   ]);
   setConnection(health.configured);
   state.items = items;
@@ -567,7 +589,36 @@ function updateTransactionTotal() {
 function openTransactionDialog() {
   byId('transaction-form').reset();
   byId('transaction-form-error').textContent = '';
+  byId('transaction-dialog-title').textContent = 'Transaksi baru';
+  byId('transaction-form').querySelector('[type="submit"]').textContent = 'Simpan transaksi';
   updateTransactionItems();
+  openDialog(byId('transaction-dialog'));
+}
+
+function openEditTransaction(id) {
+  const transaction = state.transactions.find((row) => row.id === id);
+  if (!transaction) throw new Error('Transaksi tidak ditemukan. Muat ulang data lalu coba lagi.');
+  const form = byId('transaction-form');
+  form.reset();
+  form.elements.transactionId.value = transaction.id;
+  form.elements.kind.value = transaction.kind;
+  form.elements.customerName.value = transaction.customer_name_snapshot || transaction.customer?.name || '';
+  form.elements.customerPhone.value = transaction.customer_phone_snapshot || transaction.customer?.phone || '';
+  byId('transaction-form-error').textContent = '';
+  byId('transaction-dialog-title').textContent = `Edit ${transaction.invoice_number || 'transaksi'}`;
+  form.querySelector('[type="submit"]').textContent = 'Simpan perubahan';
+  updateTransactionItems();
+  byId('transaction-lines').replaceChildren();
+  (transaction.transaction_details || []).forEach((detail) => {
+    const item = state.items.find((row) => row.id === detail.item?.id);
+    if (!item) return;
+    const line = makeLineRow([item]);
+    line.querySelector('.line-item-select').value = item.id;
+    line.querySelector('.line-quantity').value = detail.quantity;
+    byId('transaction-lines').append(line);
+  });
+  if (!byId('transaction-lines').children.length) updateTransactionItems();
+  updateTransactionTotal();
   openDialog(byId('transaction-dialog'));
 }
 
@@ -629,18 +680,27 @@ async function saveTransaction(event) {
   const submitButton = form.querySelector('[type="submit"]');
   submitButton.disabled = true;
   try {
-    const result = await api('/api/transactions', {
-      method: 'POST',
-      body: JSON.stringify({
-        kind: data.get('kind'),
-        customerName: data.get('customerName'),
-        customerPhone: data.get('customerPhone'),
-        items: lines
-      })
-    });
+    const transactionId = data.get('transactionId');
+    const result = transactionId
+      ? await supabaseRequest('rpc/update_sale', { method: 'POST', body: JSON.stringify({
+          p_transaction_id: transactionId,
+          p_customer_name: data.get('customerName'),
+          p_customer_phone: data.get('customerPhone') || null,
+          p_kind: data.get('kind'),
+          p_items: lines
+        }) })
+      : await api('/api/transactions', {
+          method: 'POST',
+          body: JSON.stringify({
+            kind: data.get('kind'),
+            customerName: data.get('customerName'),
+            customerPhone: data.get('customerPhone'),
+            items: lines
+          })
+        });
     closeDialog(byId('transaction-dialog'));
     await loadData();
-    showToast(`Transaksi tersimpan · ${rupiah(result.total)}`);
+    showToast(`${transactionId ? 'Transaksi diperbarui' : 'Transaksi tersimpan'} · ${rupiah(result.total)}`);
   } catch (problem) {
     error.textContent = problem.message;
   } finally {
@@ -656,7 +716,7 @@ function setFilter(buttons, activeButton, selectedClass) {
   });
 }
 
-async function loadReturnSources(kind) {
+async function loadReturnSources(kind, excludeReturnId = null) {
   const sourceSelect = byId('return-source');
   const detailSelect = byId('return-detail');
   const formError = byId('return-form-error');
@@ -670,15 +730,15 @@ async function loadReturnSources(kind) {
     ? 'transaction_details?select=id,transaction_id,quantity,unit_price,item:items!inner(name,type),transaction:transactions!inner(id,invoice_number,kind,created_at,status,customer:customers(name))&item.type=eq.product&transaction.status=eq.posted'
     : 'purchase_items?select=id,purchase_id,quantity,unit_cost,item:items!inner(name,type),purchase:purchases!inner(id,purchase_number,purchase_date,status,supplier:suppliers(name))&item.type=eq.product&purchase.status=eq.posted';
   const returnsEndpoint = sale
-    ? 'sales_return_items?select=sale_detail_id,quantity,return:sales_returns!inner(status)&return.status=eq.posted'
-    : 'purchase_return_items?select=purchase_item_id,quantity,return:purchase_returns!inner(status)&return.status=eq.posted';
+    ? 'sales_return_items?select=return_id,sale_detail_id,quantity,return:sales_returns!inner(status)&return.status=eq.posted'
+    : 'purchase_return_items?select=return_id,purchase_item_id,quantity,return:purchase_returns!inner(status)&return.status=eq.posted';
   const [lines, returns] = await Promise.all([
     supabaseRequest(`${linesEndpoint}&limit=1000`),
     supabaseRequest(`${returnsEndpoint}&limit=5000`)
   ]);
   const detailKey = sale ? 'sale_detail_id' : 'purchase_item_id';
   const returnedByDetail = new Map();
-  returns.forEach((row) => returnedByDetail.set(
+  returns.filter((row) => row.return_id !== excludeReturnId).forEach((row) => returnedByDetail.set(
     row[detailKey],
     (returnedByDetail.get(row[detailKey]) || 0) + Number(row.quantity || 0)
   ));
@@ -753,8 +813,11 @@ async function savePurchase(event) {
   error.textContent = '';
   try {
     const quantity = Number(data.get('quantity')); const unitCost = Number(data.get('unitCost'));
-    const result = await supabaseRequest('rpc/create_purchase',{method:'POST',body:JSON.stringify({p_supplier_id:data.get('supplierId'),p_items:[{item_id:data.get('itemId'),quantity,unit_cost:unitCost}],p_discount:0,p_additional_cost:0,p_paid:Number(data.get('paid'))||0,p_method:data.get('method'),p_notes:data.get('notes')||null})});
-    closeDialog(byId('purchase-dialog')); await loadData(); showToast(`Pembelian tersimpan · ${rupiah(result.total)}`);
+    const purchaseId = data.get('purchaseId');
+    const result = await supabaseRequest(`rpc/${purchaseId ? 'update_purchase' : 'create_purchase'}`,{method:'POST',body:JSON.stringify(purchaseId
+      ? {p_purchase_id:purchaseId,p_supplier_id:data.get('supplierId'),p_item_id:data.get('itemId'),p_quantity:quantity,p_unit_cost:unitCost,p_notes:data.get('notes')||null}
+      : {p_supplier_id:data.get('supplierId'),p_items:[{item_id:data.get('itemId'),quantity,unit_cost:unitCost}],p_discount:0,p_additional_cost:0,p_paid:Number(data.get('paid'))||0,p_method:data.get('method'),p_notes:data.get('notes')||null})});
+    closeDialog(byId('purchase-dialog')); await loadData(); showToast(`${purchaseId ? 'Pembelian diperbarui' : 'Pembelian tersimpan'} · ${rupiah(result.total)}`);
   } catch (problem) { error.textContent = problem.message; }
 }
 
@@ -762,8 +825,11 @@ async function savePet(event) {
   event.preventDefault();
   const form = event.currentTarget; const data = new FormData(form); const error = byId('pet-form-error'); error.textContent = '';
   try {
-    await supabaseRequest('rpc/create_pet',{method:'POST',body:JSON.stringify({p_customer_id:data.get('customerId'),p_name:data.get('name'),p_species:data.get('species'),p_breed:data.get('breed'),p_sex:data.get('sex'),p_birth_date:data.get('birthDate')||null,p_weight_kg:data.get('weight')?Number(data.get('weight')):null,p_allergies:data.get('allergies'),p_special_notes:data.get('specialNotes')})});
-    closeDialog(byId('pet-dialog')); await loadModuleData('hewan'); showToast('Profil hewan berhasil ditambahkan.');
+    const petId = data.get('petId');
+    const pet = {customer_id:data.get('customerId'),name:data.get('name'),species:data.get('species'),breed:data.get('breed')||null,sex:data.get('sex'),birth_date:data.get('birthDate')||null,weight_kg:data.get('weight')?Number(data.get('weight')):null,allergies:data.get('allergies')||null,special_notes:data.get('specialNotes')||null,updated_at:new Date().toISOString()};
+    if (petId) await supabaseRequest(`pets?id=eq.${petId}`,{method:'PATCH',headers:{Prefer:'return=minimal'},body:JSON.stringify(pet)});
+    else await supabaseRequest('rpc/create_pet',{method:'POST',body:JSON.stringify({p_customer_id:pet.customer_id,p_name:pet.name,p_species:pet.species,p_breed:pet.breed,p_sex:pet.sex,p_birth_date:pet.birth_date,p_weight_kg:pet.weight_kg,p_allergies:pet.allergies,p_special_notes:pet.special_notes})});
+    closeDialog(byId('pet-dialog')); await loadModuleData('hewan'); showToast(`Profil hewan berhasil ${petId ? 'diperbarui' : 'ditambahkan'}.`);
   } catch (problem) { error.textContent = problem.message; }
 }
 
@@ -778,13 +844,114 @@ async function saveReturn(event) {
     if (!Number.isInteger(quantity) || quantity < 1 || quantity > maxQuantity) {
       throw new Error(`Jumlah retur harus antara 1 dan ${maxQuantity}.`);
     }
-    if (data.get('kind') === 'sale') {
-      await supabaseRequest('rpc/create_sales_return',{method:'POST',body:JSON.stringify({p_sale_id:data.get('sourceId'),p_items:[{sale_detail_id:detailId,quantity}],p_reason:data.get('reason'),p_restock:data.get('restock')==='on',p_notes:'Retur penjualan'})});
+    const returnId = data.get('returnId');
+    const kind = form.elements.kind.value;
+    if (kind === 'sale') {
+      await supabaseRequest(`rpc/${returnId ? 'update_sales_return' : 'create_sales_return'}`,{method:'POST',body:JSON.stringify(returnId
+        ? {p_return_id:returnId,p_sale_detail_id:detailId,p_quantity:quantity,p_reason:data.get('reason'),p_restock:data.get('restock')==='on'}
+        : {p_sale_id:data.get('sourceId'),p_items:[{sale_detail_id:detailId,quantity}],p_reason:data.get('reason'),p_restock:data.get('restock')==='on',p_notes:'Retur penjualan'})});
     } else {
-      await supabaseRequest('rpc/create_purchase_return',{method:'POST',body:JSON.stringify({p_purchase_id:data.get('sourceId'),p_items:[{purchase_detail_id:detailId,quantity}],p_reason:data.get('reason'),p_refund_or_debit:'decrease_debt',p_notes:'Retur pembelian'})});
+      await supabaseRequest(`rpc/${returnId ? 'update_purchase_return' : 'create_purchase_return'}`,{method:'POST',body:JSON.stringify(returnId
+        ? {p_return_id:returnId,p_purchase_detail_id:detailId,p_quantity:quantity,p_reason:data.get('reason')}
+        : {p_purchase_id:data.get('sourceId'),p_items:[{purchase_detail_id:detailId,quantity}],p_reason:data.get('reason'),p_refund_or_debit:'decrease_debt',p_notes:'Retur pembelian'})});
     }
-    closeDialog(byId('return-dialog')); await loadModuleData('retur'); showToast('Retur berhasil disimpan.');
+    closeDialog(byId('return-dialog')); await loadModuleData('retur'); showToast(`Retur berhasil ${returnId ? 'diperbarui' : 'disimpan'}.`);
   } catch (problem) { error.textContent = problem.message; }
+}
+
+async function openPurchaseDialog(purchaseId = null) {
+  const form = byId('purchase-form');
+  const [suppliers, products] = await Promise.all([
+    supabaseRequest(`suppliers?select=id,name${purchaseId ? '' : '&active=eq.true'}&order=name.asc&limit=500`),
+    supabaseRequest(`items?select=id,name,cost_price&type=eq.product${purchaseId ? '' : '&active=eq.true'}&order=name.asc&limit=1000`)
+  ]);
+  if (!suppliers.length || !products.length) throw new Error('Pemasok atau produk belum tersedia.');
+  form.reset();
+  form.elements.purchaseId.value = '';
+  form.elements.paid.disabled = false;
+  form.elements.method.disabled = false;
+  byId('purchase-supplier').innerHTML = suppliers.map((row) => `<option value="${row.id}">${escapeHtml(row.name)}</option>`).join('');
+  byId('purchase-item').innerHTML = products.map((row) => `<option value="${row.id}" data-cost="${row.cost_price || 0}">${escapeHtml(row.name)}</option>`).join('');
+  byId('purchase-form-error').textContent = '';
+  if (purchaseId) {
+    const purchase = state.purchases.find((row) => row.id === purchaseId);
+    if (!purchase) throw new Error('Data pembelian tidak ditemukan. Muat ulang data lalu coba lagi.');
+    if (purchase.purchase_items?.length !== 1) throw new Error('Pembelian dengan lebih dari satu produk belum dapat diedit lewat formulir ini.');
+    form.elements.purchaseId.value = purchase.id;
+    form.elements.supplierId.value = purchase.supplier_id;
+    form.elements.itemId.value = purchase.purchase_items[0].item_id;
+    form.elements.quantity.value = purchase.purchase_items[0].quantity;
+    form.elements.unitCost.value = purchase.purchase_items[0].unit_cost;
+    form.elements.paid.value = purchase.paid_amount || 0;
+    form.elements.method.value = purchase.payment_method || 'cash';
+    form.elements.paid.disabled = true;
+    form.elements.method.disabled = true;
+    form.elements.notes.value = purchase.notes || '';
+    byId('purchase-dialog-title').textContent = `Edit ${purchase.purchase_number}`;
+    form.querySelector('[type="submit"]').textContent = 'Simpan perubahan';
+  } else {
+    form.elements.unitCost.value = byId('purchase-item').selectedOptions[0]?.dataset.cost || 0;
+    byId('purchase-dialog-title').textContent = 'Pembelian baru';
+    form.querySelector('[type="submit"]').textContent = 'Simpan pembelian';
+  }
+  openDialog(byId('purchase-dialog'));
+}
+
+async function openPetDialog(petId = null) {
+  const [customers, pets] = await Promise.all([
+    supabaseRequest('customers?select=id,name&order=name.asc&limit=500'),
+    petId ? supabaseRequest(`pets?select=*&id=eq.${petId}`) : Promise.resolve([])
+  ]);
+  if (!customers.length) throw new Error('Tambahkan pelanggan terlebih dahulu.');
+  const pet = pets[0];
+  if (petId && !pet) throw new Error('Profil hewan tidak ditemukan. Muat ulang data lalu coba lagi.');
+  const form = byId('pet-form');
+  form.reset();
+  form.elements.petId.value = pet?.id || '';
+  byId('pet-customer').innerHTML = customers.map((row) => `<option value="${row.id}">${escapeHtml(row.name)}</option>`).join('');
+  byId('pet-form-error').textContent = '';
+  byId('pet-dialog-title').textContent = pet ? 'Edit profil hewan' : 'Tambah hewan';
+  form.querySelector('[type="submit"]').textContent = pet ? 'Simpan perubahan' : 'Simpan hewan';
+  if (pet) {
+    for (const [field, value] of Object.entries({
+      customerId: pet.customer_id, name: pet.name, species: pet.species, breed: pet.breed,
+      sex: pet.sex, birthDate: pet.birth_date, weight: pet.weight_kg,
+      allergies: pet.allergies, specialNotes: pet.special_notes
+    })) form.elements[field].value = value ?? '';
+  }
+  openDialog(byId('pet-dialog'));
+}
+
+async function openReturnEdit(kind, returnId) {
+  const sale = kind === 'sale';
+  const [headers, lines] = await Promise.all([
+    supabaseRequest(`${sale ? 'sales_returns' : 'purchase_returns'}?select=*&id=eq.${returnId}`),
+    supabaseRequest(`${sale ? 'sales_return_items' : 'purchase_return_items'}?select=*&return_id=eq.${returnId}`)
+  ]);
+  const record = headers[0];
+  if (!record || lines.length !== 1) throw new Error('Retur ini tidak ditemukan atau memiliki beberapa rincian; edit langsung dibatasi agar stok dan jurnal tetap konsisten.');
+  const detail = lines[0];
+  const form = byId('return-form');
+  form.reset();
+  form.elements.returnId.value = returnId;
+  form.elements.kind.value = kind;
+  form.elements.kind.disabled = true;
+  byId('return-form-error').textContent = '';
+  byId('return-dialog-title').textContent = `Edit ${record.return_number}`;
+  form.querySelector('[type="submit"]').textContent = 'Simpan perubahan';
+  form.elements.reason.value = record.reason || '';
+  form.elements.restock.checked = sale ? record.restock : false;
+  await loadReturnSources(kind, returnId);
+  const sourceId = sale ? record.sale_id : record.purchase_id;
+  byId('return-source').value = sourceId;
+  byId('return-source').disabled = true;
+  renderReturnDetails();
+  const detailId = sale ? detail.sale_detail_id : detail.purchase_item_id;
+  byId('return-detail').value = detailId;
+  const maxQuantity = byId('return-detail').selectedOptions[0]?.dataset.max || String(detail.quantity);
+  byId('return-quantity').max = maxQuantity;
+  byId('return-quantity').value = detail.quantity;
+  openDialog(byId('return-dialog'));
 }
 
 async function saveCustomer(event) {
@@ -825,6 +992,54 @@ function bindEvents() {
     if(editSupplier){try{const rows=await supabaseRequest(`suppliers?select=*&id=eq.${editSupplier.dataset.editSupplier}`);const row=rows[0];if(!row)return;const form=byId('supplier-form');form.reset();form.elements.supplierId.value=row.id;form.elements.code.value=row.code||'';form.elements.name.value=row.name||'';form.elements.contactName.value=row.contact_name||'';form.elements.phone.value=row.phone||'';form.elements.email.value=row.email||'';form.elements.address.value=row.address||'';form.elements.notes.value=row.notes||'';byId('supplier-dialog-title').textContent='Edit pemasok';openDialog(byId('supplier-dialog'));}catch(error){showToast(error.message,true);}return;}
     const deleteSupplier=event.target.closest('[data-delete-supplier]');
     if(deleteSupplier){if(!confirm('Hapus pemasok ini?'))return;try{await supabaseRequest(`suppliers?id=eq.${deleteSupplier.dataset.deleteSupplier}`,{method:'DELETE'});await loadModuleData('pemasok');showToast('Pemasok berhasil dihapus.');}catch(error){showToast(error.message,true);} }
+
+    const editTransaction = event.target.closest('[data-edit-transaction]');
+    if (editTransaction) { try { openEditTransaction(editTransaction.dataset.editTransaction); } catch (error) { showToast(error.message, true); } return; }
+    const deleteTransaction = event.target.closest('[data-delete-transaction]');
+    if (deleteTransaction) {
+      if (!confirm('Hapus transaksi ini? Stok dan jurnal akan dibalik otomatis. Transaksi yang memiliki retur atau booking selesai tidak dapat dihapus.')) return;
+      try {
+        await supabaseRequest('rpc/delete_sale', {method:'POST',body:JSON.stringify({p_transaction_id:deleteTransaction.dataset.deleteTransaction})});
+        await loadData(); showToast('Transaksi berhasil dihapus dan stok/jurnal disesuaikan.');
+      } catch (error) { showToast(error.message, true); }
+      return;
+    }
+
+    const editPurchase = event.target.closest('[data-edit-purchase]');
+    if (editPurchase) { try { await openPurchaseDialog(editPurchase.dataset.editPurchase); } catch (error) { showToast(error.message, true); } return; }
+    const deletePurchase = event.target.closest('[data-delete-purchase]');
+    if (deletePurchase) {
+      if (!confirm('Hapus pembelian ini? Stok dan jurnal akan disesuaikan otomatis. Pembelian dengan retur terkait tidak dapat dihapus.')) return;
+      try {
+        await supabaseRequest('rpc/delete_purchase', {method:'POST',body:JSON.stringify({p_purchase_id:deletePurchase.dataset.deletePurchase})});
+        await loadData(); showToast('Pembelian berhasil dihapus dan stok/jurnal disesuaikan.');
+      } catch (error) { showToast(error.message, true); }
+      return;
+    }
+
+    const editPet = event.target.closest('[data-edit-pet]');
+    if (editPet) { try { await openPetDialog(editPet.dataset.editPet); } catch (error) { showToast(error.message, true); } return; }
+    const deletePet = event.target.closest('[data-delete-pet]');
+    if (deletePet) {
+      if (!confirm('Hapus profil hewan ini? Profil yang masih dipakai booking atau riwayat grooming tidak dapat dihapus.')) return;
+      try {
+        await supabaseRequest(`pets?id=eq.${deletePet.dataset.deletePet}`, {method:'DELETE',headers:{Prefer:'return=minimal'}});
+        await loadModuleData('hewan'); showToast('Profil hewan berhasil dihapus.');
+      } catch (error) { showToast(error.message, true); }
+      return;
+    }
+
+    const editReturn = event.target.closest('[data-edit-return]');
+    if (editReturn) { try { await openReturnEdit(editReturn.dataset.editReturn, editReturn.dataset.id); } catch (error) { showToast(error.message, true); } return; }
+    const deleteReturn = event.target.closest('[data-delete-return]');
+    if (deleteReturn) {
+      if (!confirm('Hapus retur ini? Dampak stok dan jurnal akan disesuaikan otomatis.')) return;
+      try {
+        const rpc = deleteReturn.dataset.deleteReturn === 'sale' ? 'delete_sales_return' : 'delete_purchase_return';
+        await supabaseRequest(`rpc/${rpc}`, {method:'POST',body:JSON.stringify({p_return_id:deleteReturn.dataset.id})});
+        await loadModuleData('retur'); showToast('Retur berhasil dihapus dan stok/jurnal disesuaikan.');
+      } catch (error) { showToast(error.message, true); }
+    }
   });
   document.querySelectorAll('.nav-link').forEach((link) => link.addEventListener('click', (event) => {
     event.preventDefault();
@@ -916,19 +1131,7 @@ function bindEvents() {
   });
   document.querySelectorAll('[data-open-purchase], [data-purchase]').forEach((button) => button.addEventListener('click', async () => {
     try {
-      const [suppliers, products] = await Promise.all([
-        supabaseRequest('suppliers?select=id,name&active=eq.true&order=name.asc'),
-        supabaseRequest('items?select=id,name,cost_price&type=eq.product&active=eq.true&order=name.asc')
-      ]);
-      if (!suppliers.length || !products.length) { showToast('Pemasok atau produk belum tersedia.', true); return; }
-      byId('purchase-supplier').innerHTML = suppliers.map((row) => `<option value="${row.id}">${escapeHtml(row.name)}</option>`).join('');
-      byId('purchase-item').innerHTML = products.map((row) => `<option value="${row.id}" data-cost="${row.cost_price || 0}">${escapeHtml(row.name)}</option>`).join('');
-      byId('purchase-form').reset();
-      byId('purchase-supplier').innerHTML = suppliers.map((row) => `<option value="${row.id}">${escapeHtml(row.name)}</option>`).join('');
-      byId('purchase-item').innerHTML = products.map((row) => `<option value="${row.id}" data-cost="${row.cost_price || 0}">${escapeHtml(row.name)}</option>`).join('');
-      const cost = byId('purchase-item').selectedOptions[0]?.dataset.cost;
-      byId('purchase-form').elements.unitCost.value = cost || 0;
-      openDialog(byId('purchase-dialog'));
+      await openPurchaseDialog();
     } catch (error) { showToast(error.message, true); }
   }));
   document.querySelectorAll('[data-supplier]').forEach((button) => button.addEventListener('click', () => {
@@ -939,12 +1142,7 @@ function bindEvents() {
   }));
   document.querySelectorAll('[data-pet]').forEach((button) => button.addEventListener('click', async () => {
     try {
-      const customers = await supabaseRequest('customers?select=id,name&order=name.asc&limit=100');
-      if (!customers.length) { showToast('Tambahkan pelanggan terlebih dahulu.',true); return; }
-      byId('pet-customer').innerHTML = customers.map((row) => `<option value="${row.id}">${escapeHtml(row.name)}</option>`).join('');
-      byId('pet-form').reset();
-      byId('pet-customer').innerHTML = customers.map((row) => `<option value="${row.id}">${escapeHtml(row.name)}</option>`).join('');
-      openDialog(byId('pet-dialog'));
+      await openPetDialog();
     } catch(error){showToast(error.message,true);} 
   }));
   document.querySelectorAll('[data-booking]').forEach((button) => button.addEventListener('click', async () => {
@@ -968,9 +1166,15 @@ function bindEvents() {
   }));
   const openReturnDialog = async (kind) => {
     try {
-      byId('return-form').reset();
-      byId('return-form').elements.kind.value = kind;
+      const form = byId('return-form');
+      form.reset();
+      form.elements.kind.disabled = false;
+      byId('return-source').disabled = false;
+      form.elements.returnId.value = '';
+      form.elements.kind.value = kind;
       byId('return-form-error').textContent = '';
+      byId('return-dialog-title').textContent = 'Tambah retur';
+      form.querySelector('[type="submit"]').textContent = 'Simpan retur';
       await loadReturnSources(kind);
       if (byId('return-source').options.length && byId('return-source').value) renderReturnDetails();
       openDialog(byId('return-dialog'));
@@ -1016,7 +1220,7 @@ async function initialize() {
     setConnection(false, error.message);
     byId('low-stock-table').innerHTML = `<tr><td class="loading-cell" colspan="4">${escapeHtml(error.message)}</td></tr>`;
     byId('catalog-table').innerHTML = `<tr><td class="loading-cell" colspan="7">${escapeHtml(error.message)}</td></tr>`;
-    byId('transactions-table').innerHTML = `<tr><td class="loading-cell" colspan="5">${escapeHtml(error.message)}</td></tr>`;
+    byId('transactions-table').innerHTML = `<tr><td class="loading-cell" colspan="6">${escapeHtml(error.message)}</td></tr>`;
     byId('customers-table').innerHTML = `<tr><td class="loading-cell" colspan="5">${escapeHtml(error.message)}</td></tr>`;
     byId('recent-transactions').innerHTML = `<p class="loading-cell">${escapeHtml(error.message)}</p>`;
   }
