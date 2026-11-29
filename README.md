@@ -8,9 +8,9 @@ Website untuk membantu operasional petshop dan layanan grooming, meliputi katalo
 
 ## Identitas
 
-- **Nama:** (Dzakiya Fauziah Mufidaturrizqi)
-- **NIM:** (12030124120004)
-- **Mata Kuliah:** (Pengkodean Pemrograman)
+- **Nama:** Dzakiya Fauziah Mufidaturrizqi
+- **NIM:** 12030124120004
+- **Mata Kuliah:** Pengkodean Pemrograman
 
 ## Struktur
 
