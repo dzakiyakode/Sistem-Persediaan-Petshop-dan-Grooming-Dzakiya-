@@ -5,9 +5,9 @@ on:
     branches:
       - main
     paths:
-      - "index.html"
-      - "app.js"
-      - "styles.css"
+      - "frontend/index.html"
+      - "frontend/app.js"
+      - "frontend/styles.css"
       - ".github/workflows/deploy-pages.yml"
   workflow_dispatch:
 
@@ -36,7 +36,7 @@ jobs:
       - name: Prepare static site
         run: |
           mkdir site
-          cp index.html app.js styles.css site/
+          cp frontend/index.html frontend/app.js frontend/styles.css site/
           touch site/.nojekyll
 
       - name: Upload frontend artifact
