@@ -21,6 +21,7 @@ const state = {
 };
 
 const byId = (id) => document.getElementById(id);
+const normalizedName = (value) => String(value ?? '').trim().replace(/\s+/g, ' ').toLocaleLowerCase('id');
 const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (character) => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
 }[character]));
@@ -244,7 +245,12 @@ function renderCustomers() {
       <td>${formatDate(customer.created_at)}</td>
       <td><div class="table-actions"><button class="action-button action-edit" type="button" data-edit-customer="${customer.id}" aria-label="Edit ${escapeHtml(customer.name)}" title="Edit pelanggan"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 5 5 5M4 20l4.5-1 10.8-10.8a2.1 2.1 0 0 0-3-3L5.5 16 4 20Z"/></svg><span>Edit</span></button><button class="action-button action-delete" type="button" data-delete-customer="${customer.id}" aria-label="Hapus ${escapeHtml(customer.name)}" title="Hapus pelanggan"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16m-10 4v6m4-6v6M6.5 7l1 13h9l1-13M9 7V4h6v3"/></svg><span>Hapus</span></button></div></td>
     </tr>`).join('');
-  suggestions.innerHTML = state.customers.map((customer) => `<option value="${escapeHtml(customer.name)}"></option>`).join('');
+  const uniqueNames = new Map();
+  state.customers.forEach((customer) => {
+    const key = normalizedName(customer.name);
+    if (!uniqueNames.has(key)) uniqueNames.set(key, customer);
+  });
+  suggestions.innerHTML = [...uniqueNames.values()].map((customer) => `<option value="${escapeHtml(customer.name)}"></option>`).join('');
 }
 
 function formatDate(value) {
@@ -612,7 +618,8 @@ function openEditTransaction(id) {
   (transaction.transaction_details || []).forEach((detail) => {
     const item = state.items.find((row) => row.id === detail.item?.id);
     if (!item) return;
-    const line = makeLineRow([item]);
+    const selectableItems = state.items.filter((row) => row.type === (transaction.kind === 'sale' ? 'product' : 'service'));
+    const line = makeLineRow(selectableItems);
     line.querySelector('.line-item-select').value = item.id;
     line.querySelector('.line-quantity').value = detail.quantity;
     byId('transaction-lines').append(line);
@@ -958,8 +965,13 @@ async function saveCustomer(event) {
   event.preventDefault(); const form=event.currentTarget; const data=new FormData(form); const id=data.get('customerId');
   try {
     const payload={name:String(data.get('name')).trim(),phone:String(data.get('phone')).trim()||null,address:String(data.get('address')).trim()||null,notes:String(data.get('notes')).trim()||null,active:true};
-    if(id) await supabaseRequest(`customers?id=eq.${id}`,{method:'PATCH',headers:{Prefer:'return=minimal'},body:JSON.stringify(payload)}); else await supabaseRequest('customers',{method:'POST',headers:{Prefer:'return=minimal'},body:JSON.stringify(payload)});
-    closeDialog(byId('customer-dialog')); await loadData(); showToast(id?'Pelanggan berhasil diperbarui.':'Pelanggan berhasil ditambahkan.');
+    const existing = id ? null : state.customers.find((customer) => normalizedName(customer.name) === normalizedName(payload.name));
+    if (id && state.customers.some((customer) => customer.id !== id && normalizedName(customer.name) === normalizedName(payload.name))) {
+      throw new Error('Pelanggan dengan nama tersebut sudah terdaftar.');
+    }
+    const customerId = id || existing?.id;
+    if(customerId) await supabaseRequest(`customers?id=eq.${customerId}`,{method:'PATCH',headers:{Prefer:'return=minimal'},body:JSON.stringify(payload)}); else await supabaseRequest('customers',{method:'POST',headers:{Prefer:'return=minimal'},body:JSON.stringify(payload)});
+    closeDialog(byId('customer-dialog')); await loadData(); showToast(customerId?'Pelanggan berhasil diperbarui.':'Pelanggan berhasil ditambahkan.');
   } catch(error){byId('customer-form-error').textContent=error.message;}
 }
 
@@ -997,7 +1009,7 @@ function bindEvents() {
     if (editTransaction) { try { openEditTransaction(editTransaction.dataset.editTransaction); } catch (error) { showToast(error.message, true); } return; }
     const deleteTransaction = event.target.closest('[data-delete-transaction]');
     if (deleteTransaction) {
-      if (!confirm('Hapus transaksi ini? Stok dan jurnal akan dibalik otomatis. Transaksi yang memiliki retur atau booking selesai tidak dapat dihapus.')) return;
+      if (!confirm('Batalkan transaksi ini? Stok dan jurnal akan disesuaikan. Booking grooming terkait akan dibatalkan, sementara catatan grooming tetap tersimpan. Transaksi dengan retur tidak dapat dibatalkan.')) return;
       try {
         await supabaseRequest('rpc/delete_sale', {method:'POST',body:JSON.stringify({p_transaction_id:deleteTransaction.dataset.deleteTransaction})});
         await loadData(); showToast('Transaksi berhasil dihapus dan stok/jurnal disesuaikan.');
@@ -1069,6 +1081,13 @@ function bindEvents() {
   byId('item-type')?.addEventListener('change', syncItemFormType);
   byId('item-form')?.addEventListener('submit', saveItem);
   byId('transaction-form')?.addEventListener('submit', saveTransaction);
+  byId('transaction-customer-name')?.addEventListener('change', (event) => {
+    const customer = state.customers.find((row) => normalizedName(row.name) === normalizedName(event.target.value));
+    if (!customer) return;
+    event.target.value = customer.name;
+    const phoneInput = byId('transaction-customer-phone');
+    if (!phoneInput.value.trim() && customer.phone) phoneInput.value = customer.phone;
+  });
   byId('customer-form')?.addEventListener('submit', saveCustomer);
   byId('supplier-form')?.addEventListener('submit', saveSupplier);
   byId('purchase-form')?.addEventListener('submit', savePurchase);

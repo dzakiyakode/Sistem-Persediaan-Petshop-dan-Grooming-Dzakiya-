@@ -363,6 +363,52 @@ begin
 end;
 $$;
 
+create or replace function public.resolve_customer(p_name text,p_phone text default null)
+returns uuid language plpgsql security definer set search_path=public as $$
+declare
+  v_customer_id uuid;
+  v_phone_owner uuid;
+  v_name text:=trim(p_name);
+  v_name_key text:=lower(regexp_replace(trim(p_name),'[[:space:]]+',' ','g'));
+  v_phone text:=nullif(trim(p_phone),'');
+begin
+  if nullif(v_name,'') is null then raise exception 'Nama pelanggan wajib diisi'; end if;
+  perform pg_advisory_xact_lock(hashtextextended(v_name_key,0));
+
+  select id into v_customer_id
+  from public.customers
+  where lower(regexp_replace(trim(name),'[[:space:]]+',' ','g'))=v_name_key
+  order by created_at,id
+  limit 1
+  for update;
+
+  if v_customer_id is not null then
+    if v_phone is not null then
+      select id into v_phone_owner from public.customers where phone=v_phone and id<>v_customer_id;
+      if v_phone_owner is null then
+        update public.customers set phone=v_phone,active=true,updated_at=now() where id=v_customer_id;
+      else
+        update public.customers set active=true,updated_at=now() where id=v_customer_id;
+      end if;
+    else
+      update public.customers set active=true,updated_at=now() where id=v_customer_id;
+    end if;
+    return v_customer_id;
+  end if;
+
+  if v_phone is not null then
+    insert into public.customers(name,phone,active)
+    values(v_name,v_phone,true)
+    on conflict(phone) do update set name=excluded.name,active=true,updated_at=now()
+    returning id into v_customer_id;
+    return v_customer_id;
+  end if;
+
+  insert into public.customers(name,active) values(v_name,true) returning id into v_customer_id;
+  return v_customer_id;
+end;
+$$;
+
 create or replace function public.create_sale(p_customer_name text,p_customer_phone text,p_kind text,p_items jsonb,p_discount numeric default 0,p_paid numeric default null,p_method text default 'cash',p_notes text default null)
 returns jsonb language plpgsql security definer set search_path=public as $$
 declare v_customer uuid; v_sale uuid; v_invoice text; v_line jsonb; v_item public.items%rowtype;
@@ -373,13 +419,7 @@ begin
   if coalesce(p_discount,0)<0 or coalesce(p_paid,0)<0 then raise exception 'Diskon dan pembayaran tidak boleh negatif'; end if;
   if p_items is null or jsonb_typeof(p_items)<>'array' or jsonb_array_length(p_items)=0 then raise exception 'Item transaksi wajib diisi'; end if;
 
-  if nullif(trim(p_customer_phone),'') is null then
-    select id into v_customer from public.customers where lower(name)=lower(trim(p_customer_name)) order by created_at limit 1;
-    if v_customer is null then insert into public.customers(name) values(trim(p_customer_name)) returning id into v_customer; end if;
-  else
-    insert into public.customers(name,phone) values(trim(p_customer_name),trim(p_customer_phone))
-    on conflict(phone) do update set name=excluded.name,updated_at=now() returning id into v_customer;
-  end if;
+  v_customer:=public.resolve_customer(p_customer_name,p_customer_phone);
 
   v_invoice:=public.next_document_number(case p_kind when 'grooming' then 'GRM' else 'INV' end);
   insert into public.transactions(customer_id,kind,invoice_number,customer_name_snapshot,customer_phone_snapshot,status)
@@ -670,6 +710,8 @@ declare
   v_subtotal numeric:=0;
   v_total numeric;
   v_cost numeric:=0;
+  v_cash_amount numeric;
+  v_receivable numeric;
 begin
   if nullif(trim(p_customer_name),'') is null or p_kind is null or p_kind not in ('sale','grooming') then raise exception 'Data pelanggan atau jenis transaksi tidak valid'; end if;
   if p_items is null or jsonb_typeof(p_items)<>'array' or jsonb_array_length(p_items)=0 then raise exception 'Item transaksi wajib diisi'; end if;
@@ -685,28 +727,22 @@ begin
     raise exception 'Jenis produk atau layanan tidak sesuai dengan transaksi';
   end if;
 
-  if nullif(trim(p_customer_phone),'') is not null then
-    insert into public.customers(name,phone,active) values(trim(p_customer_name),trim(p_customer_phone),true)
-    on conflict(phone) do update set name=excluded.name,active=true returning id into v_customer_id;
-  else
-    select id into v_customer_id from public.customers where name=trim(p_customer_name) and phone is null order by created_at limit 1;
-    if v_customer_id is null then
-      insert into public.customers(name,active) values(trim(p_customer_name),true) returning id into v_customer_id;
-    end if;
-  end if;
+  v_customer_id:=public.resolve_customer(p_customer_name,p_customer_phone);
 
   for v_item in
     select i.* from public.items i
-    join (select distinct item_id id from public.transaction_details where transaction_id=p_transaction_id) x on x.id=i.id
-    where i.type='product' order by i.id for update
+    where i.type='product'
+      and exists (select 1 from public.transaction_details d where d.transaction_id=p_transaction_id and d.item_id=i.id)
+    order by i.id for update of i
   loop
     update public.items set stock=stock+(select coalesce(sum(d.quantity),0) from public.transaction_details d where d.transaction_id=p_transaction_id and d.item_id=v_item.id),updated_at=now()
     where id=v_item.id;
   end loop;
   for v_item in
     select i.* from public.items i
-    join (select distinct (value->>'itemId')::uuid id from jsonb_array_elements(p_items)) x on x.id=i.id
-    where i.type='product' order by i.id for update
+    where i.type='product'
+      and exists (select 1 from jsonb_array_elements(p_items) as x(value) where (x.value->>'itemId')::uuid=i.id)
+    order by i.id for update of i
   loop
     v_quantity:=0;
     for v_line in select value from jsonb_array_elements(p_items) where (value->>'itemId')::uuid=v_item.id
@@ -751,14 +787,25 @@ begin
     v_subtotal:=v_subtotal+(v_item.price*v_quantity);
   end loop;
   v_total:=greatest(v_subtotal-v_sale.discount,0);
-  if v_total<=0 or v_sale.paid_amount<v_total then raise exception 'Total baru harus lebih dari nol dan tidak boleh melebihi pembayaran yang sudah tercatat'; end if;
+  if v_total<=0 then raise exception 'Total transaksi baru harus lebih dari nol'; end if;
+  v_cash_amount:=least(v_sale.paid_amount,v_total);
+  v_receivable:=greatest(v_total-v_sale.paid_amount,0);
   update public.transactions set customer_id=v_customer_id,customer_name_snapshot=trim(p_customer_name),
     customer_phone_snapshot=nullif(trim(p_customer_phone),''),kind=p_kind,subtotal=v_subtotal,total=v_total,
-    change_amount=v_sale.paid_amount-v_total,payment_status='paid',updated_at=now()
+    change_amount=greatest(v_sale.paid_amount-v_total,0),
+    payment_status=case when v_sale.paid_amount>=v_total then 'paid' when v_sale.paid_amount>0 then 'partial' else 'unpaid' end,
+    updated_at=now()
   where id=p_transaction_id;
-  perform public.create_journal_entry('sale_correction',p_transaction_id,'Penjualan setelah koreksi '||v_sale.invoice_number,jsonb_build_array(
-    jsonb_build_object('account_code',case v_sale.payment_method when 'bank' then '1002' else '1001' end,'debit',v_total,'description','Penerimaan penjualan setelah koreksi'),
-    jsonb_build_object('account_code',case p_kind when 'grooming' then '4002' else '4001' end,'credit',v_total,'description','Pendapatan setelah koreksi')));
+  if v_cash_amount>0 then
+    perform public.create_journal_entry('sale_correction',p_transaction_id,'Penjualan setelah koreksi '||v_sale.invoice_number,jsonb_build_array(
+      jsonb_build_object('account_code',case v_sale.payment_method when 'bank' then '1002' else '1001' end,'debit',v_cash_amount,'description','Penerimaan penjualan setelah koreksi'),
+      jsonb_build_object('account_code',case p_kind when 'grooming' then '4002' else '4001' end,'credit',v_cash_amount,'description','Pendapatan transaksi yang telah dibayar')));
+  end if;
+  if v_receivable>0 then
+    perform public.create_journal_entry('sale_correction',p_transaction_id,'Piutang penjualan setelah koreksi '||v_sale.invoice_number,jsonb_build_array(
+      jsonb_build_object('account_code','1201','debit',v_receivable,'description','Piutang transaksi setelah penambahan item'),
+      jsonb_build_object('account_code',case p_kind when 'grooming' then '4002' else '4001' end,'credit',v_receivable,'description','Pendapatan transaksi yang belum dibayar')));
+  end if;
   if v_cost>0 then
     perform public.create_journal_entry('sale_cogs_correction',p_transaction_id,'HPP setelah koreksi '||v_sale.invoice_number,jsonb_build_array(
       jsonb_build_object('account_code','5001','debit',v_cost,'description','HPP setelah koreksi'),
@@ -774,12 +821,21 @@ declare v_sale public.transactions%rowtype; v_line record;
 begin
   select * into v_sale from public.transactions where id=p_transaction_id for update;
   if not found or v_sale.status<>'posted' then raise exception 'Transaksi tidak ditemukan atau sudah dibatalkan'; end if;
-  if exists(select 1 from public.sales_returns where sale_id=p_transaction_id)
-    or exists(select 1 from public.bookings where sale_id=p_transaction_id)
-    or exists(select 1 from public.grooming_records where sale_id=p_transaction_id) then
-    raise exception 'Transaksi yang memiliki retur atau terhubung ke booking tidak dapat dihapus';
+  if exists(select 1 from public.sales_returns where sale_id=p_transaction_id) then
+    raise exception 'Transaksi yang memiliki retur tidak dapat dihapus';
   end if;
-  for v_line in select item_id,sum(quantity)::integer quantity from public.transaction_details where transaction_id=p_transaction_id group by item_id order by item_id
+  if v_sale.kind<>'grooming' and (
+    exists(select 1 from public.bookings where sale_id=p_transaction_id)
+    or exists(select 1 from public.grooming_records where sale_id=p_transaction_id)
+  ) then
+    raise exception 'Transaksi yang terhubung ke booking grooming tidak dapat dihapus';
+  end if;
+  for v_line in
+    select d.item_id,sum(d.quantity)::integer quantity
+    from public.transaction_details d
+    join public.items i on i.id=d.item_id and i.type='product'
+    where d.transaction_id=p_transaction_id
+    group by d.item_id order by d.item_id
   loop
     update public.items set stock=stock+v_line.quantity,updated_at=now() where id=v_line.item_id;
     insert into public.stock_movements(item_id,movement_type,reference_type,reference_id,quantity_in,balance_after,notes)
@@ -787,6 +843,9 @@ begin
   end loop;
   perform public.reverse_journal_entries(p_transaction_id,array['sale','sale_correction'],'sale_cancellation','Pembatalan transaksi '||v_sale.invoice_number);
   perform public.reverse_journal_entries(p_transaction_id,array['sale_cogs','sale_cogs_correction'],'sale_cogs_cancellation','Pembatalan HPP '||v_sale.invoice_number);
+  if v_sale.kind='grooming' then
+    update public.bookings set status='cancelled',updated_at=now() where sale_id=p_transaction_id;
+  end if;
   update public.transactions set status='cancelled',updated_at=now() where id=p_transaction_id;
 end;
 $$;
@@ -1059,6 +1118,7 @@ to anon, authenticated;
 
 revoke all on function public.next_document_number(text) from public, anon, authenticated;
 revoke all on function public.create_journal_entry(text,uuid,text,jsonb) from public, anon, authenticated;
+revoke all on function public.resolve_customer(text,text) from public, anon, authenticated;
 revoke all on function public.create_supplier(text,text,text,text,text,text,text) from public, anon, authenticated;
 revoke all on function public.create_pet(uuid,text,text,text,text,date,numeric,text,text) from public, anon, authenticated;
 revoke all on function public.create_booking(uuid,uuid,uuid,timestamptz,text) from public, anon, authenticated;
