@@ -106,6 +106,46 @@ create index if not exists transaction_details_transaction_id_idx on public.tran
 create index if not exists transaction_details_item_id_idx on public.transaction_details(item_id);
 create index if not exists items_supplier_id_idx on public.items(supplier_id);
 
+-- A customer can have any number of independent product and grooming transactions.
+do $$
+declare v_constraint record; v_index record;
+begin
+  for v_constraint in
+    select c.conname
+    from pg_constraint c
+    where c.conrelid='public.transactions'::regclass
+      and c.contype='u'
+      and exists (
+        select 1
+        from unnest(c.conkey) as key_column(attnum)
+        join pg_attribute a on a.attrelid=c.conrelid and a.attnum=key_column.attnum
+        where a.attname='customer_id'
+      )
+  loop
+    execute format('alter table public.transactions drop constraint %I',v_constraint.conname);
+  end loop;
+
+  for v_index in
+    select index_namespace.nspname as index_schema, index_relation.relname as index_name
+    from pg_index i
+    join pg_class index_relation on index_relation.oid=i.indexrelid
+    join pg_namespace index_namespace on index_namespace.oid=index_relation.relnamespace
+    where i.indrelid='public.transactions'::regclass
+      and i.indisunique
+      and not i.indisprimary
+      and not exists(select 1 from pg_constraint c where c.conindid=i.indexrelid)
+      and exists (
+        select 1
+        from unnest(i.indkey) as key_column(attnum)
+        join pg_attribute a on a.attrelid=i.indrelid and a.attnum=key_column.attnum
+        where a.attname='customer_id'
+      )
+  loop
+    execute format('drop index %I.%I',v_index.index_schema,v_index.index_name);
+  end loop;
+end;
+$$;
+
 create table if not exists public.suppliers (
   id uuid primary key default gen_random_uuid(), code text unique, name text not null,
   contact_name text, phone text, email text, address text, notes text,
@@ -385,7 +425,7 @@ begin
   if v_customer_id is not null then
     if v_phone is not null then
       select id into v_phone_owner from public.customers where phone=v_phone and id<>v_customer_id;
-      if v_phone_owner is null then
+      if v_phone_owner is null and exists(select 1 from public.customers where id=v_customer_id and phone is null) then
         update public.customers set phone=v_phone,active=true,updated_at=now() where id=v_customer_id;
       else
         update public.customers set active=true,updated_at=now() where id=v_customer_id;
@@ -397,9 +437,14 @@ begin
   end if;
 
   if v_phone is not null then
+    select id into v_customer_id from public.customers where phone=v_phone;
+    if v_customer_id is not null then
+      update public.customers set active=true,updated_at=now() where id=v_customer_id;
+      return v_customer_id;
+    end if;
     insert into public.customers(name,phone,active)
     values(v_name,v_phone,true)
-    on conflict(phone) do update set name=excluded.name,active=true,updated_at=now()
+    on conflict(phone) do update set active=true,updated_at=now()
     returning id into v_customer_id;
     return v_customer_id;
   end if;
@@ -717,6 +762,7 @@ begin
   if p_items is null or jsonb_typeof(p_items)<>'array' or jsonb_array_length(p_items)=0 then raise exception 'Item transaksi wajib diisi'; end if;
   select * into v_sale from public.transactions where id=p_transaction_id for update;
   if not found or v_sale.status<>'posted' then raise exception 'Transaksi tidak ditemukan atau sudah dibatalkan'; end if;
+  if v_sale.kind<>p_kind then raise exception 'Jenis transaksi tidak dapat diubah; buat transaksi terpisah untuk produk atau grooming'; end if;
   if exists(select 1 from public.sales_returns where sale_id=p_transaction_id)
     or exists(select 1 from public.bookings where sale_id=p_transaction_id)
     or exists(select 1 from public.grooming_records where sale_id=p_transaction_id) then

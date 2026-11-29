@@ -34,6 +34,8 @@ Skrip bersifat aditif dan tidak menghapus data lama. Pada project baru, skrip me
 
 **Pembaruan fitur Edit/Hapus:** jalankan ulang seluruh skrip yang sama setelah mengunggah pembaruan aplikasi. Fungsi edit dan pembatalan transaksi, pembelian, serta retur menggunakan RPC tambahan agar perubahan stok dan jurnal tetap tercatat. Jalankan skrip pada project Supabase yang digunakan sebelum memakai fitur tersebut.
 
+Satu pelanggan dapat memiliki banyak transaksi produk dan grooming, termasuk pada waktu yang sama. Saat skrip dijalankan ulang, constraint unik lama pada `customer_id` transaksi dihapus agar transaksi tiap jenis tetap berdiri sendiri; data pelanggan tetap digunakan bersama.
+
 **Peringatan:** aplikasi demo tidak memakai login. Supabase memberi role `anon` akses baca/tulis agar website statis tetap dapat berfungsi. Siapa pun yang mengetahui alamat website dapat mengubah data. Jangan gunakan konfigurasi ini untuk data pelanggan atau data usaha nyata; gunakan autentikasi dan RLS sebelum produksi.
 
 ## Environment Variables

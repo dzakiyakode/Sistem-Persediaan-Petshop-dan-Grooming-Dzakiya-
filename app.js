@@ -593,10 +593,12 @@ function updateTransactionTotal() {
 }
 
 function openTransactionDialog() {
-  byId('transaction-form').reset();
+  const form = byId('transaction-form');
+  form.reset();
+  form.elements.kind.disabled = false;
   byId('transaction-form-error').textContent = '';
   byId('transaction-dialog-title').textContent = 'Transaksi baru';
-  byId('transaction-form').querySelector('[type="submit"]').textContent = 'Simpan transaksi';
+  form.querySelector('[type="submit"]').textContent = 'Simpan transaksi';
   updateTransactionItems();
   openDialog(byId('transaction-dialog'));
 }
@@ -608,6 +610,7 @@ function openEditTransaction(id) {
   form.reset();
   form.elements.transactionId.value = transaction.id;
   form.elements.kind.value = transaction.kind;
+  form.elements.kind.disabled = true;
   form.elements.customerName.value = transaction.customer_name_snapshot || transaction.customer?.name || '';
   form.elements.customerPhone.value = transaction.customer_phone_snapshot || transaction.customer?.phone || '';
   byId('transaction-form-error').textContent = '';
@@ -693,13 +696,13 @@ async function saveTransaction(event) {
           p_transaction_id: transactionId,
           p_customer_name: data.get('customerName'),
           p_customer_phone: data.get('customerPhone') || null,
-          p_kind: data.get('kind'),
+          p_kind: form.elements.kind.value,
           p_items: lines
         }) })
       : await api('/api/transactions', {
           method: 'POST',
           body: JSON.stringify({
-            kind: data.get('kind'),
+            kind: form.elements.kind.value,
             customerName: data.get('customerName'),
             customerPhone: data.get('customerPhone'),
             items: lines
