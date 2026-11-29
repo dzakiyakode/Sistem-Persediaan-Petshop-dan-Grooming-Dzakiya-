@@ -8,10 +8,11 @@ Website untuk membantu operasional petshop dan layanan grooming, meliputi katalo
 
 ## Identitas
 
-- **Nama:** (bisa edit)
-- **NIM:** (bisa edit)
-- **Mata Kuliah:** (bisa edit)
-- **Dosen Pengampu:** (bisa edit)
+- **Nama:** Dzakiya Fauziah Mufidaturrizqi
+- **NIM:** 12030124120004
+- **Mata Kuliah:** Pengkodean dan Pemrograman
+- **Dosen Pengampu:** Dr. Totok Dewayanto, S.E., M.Si.,
+                    - Akt. Aulizza Abdul Fanni, S.Ak., M.Sc.
 
 ## Struktur
 
